@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext'
 
 export default function Sidebar() {
   // Get chat functions and state
-  const { clearChat, newConversation, messages, currentConversationId } = useChat()
+  const { clearChat, newConversation, messages, currentConversationId, conversations, selectConversation } = useChat()
   
   // Get current user for profile display
   const { user } = useAuth()
@@ -25,25 +25,36 @@ export default function Sidebar() {
   return (
     <aside className="sidebar">
       {/* New Chat Button */}
-      <button className="new-chat-btn" onClick={handleNewChat}>
+      <button data-i18n="sidebarNewChat" className="new-chat-btn" onClick={handleNewChat}>
         + New Chat
       </button>
       
       {/* Conversations List – currently showing current session */}
       <div className="conversations">
         <div className="conversations-header">
-          <span>Recent Conversations</span>
+          <span data-i18n="sidebarRecent">Recent Conversations</span>
         </div>
-        
-        {/* Demo conversation item – active state */}
-        <div className={`conversation-item ${currentConversationId ? '' : 'active'}`}>
-          {messages.length > 0 
-            ? messages[0]?.content?.substring(0, 30) + '...' 
-            : 'New conversation'}
-        </div>
+        {/* Render saved conversations for the current user */}
+        {conversations && conversations.length > 0 ? (
+          conversations.map((conv) => {
+            const title = conv.title || ((conv.messages && conv.messages[0] && conv.messages[0].content) ? conv.messages[0].content.substring(0, 40) : 'New conversation')
+            const display = title.length > 40 ? title.substring(0,40) + '...' : title
+            return (
+              <div key={conv.id} className={`conversation-item ${conv.id === currentConversationId ? 'active' : ''}`} onClick={() => selectConversation(conv.id)}>
+                {display}
+              </div>
+            )
+          })
+        ) : (
+          <div className={`conversation-item ${currentConversationId ? '' : 'active'}`}>
+            {messages.length > 0 
+              ? messages[0]?.content?.substring(0, 30) + '...' 
+              : (<span data-i18n="sidebarNewConversation">New conversation</span>)}
+          </div>
+        )}
         
         {/* Future enhancement: dynamic list of saved conversations */}
-        <div className="conversation-item disabled">
+        <div className="conversation-item disabled" data-i18n="sidebarMoreComing">
           (More conversations coming soon)
         </div>
       </div>
@@ -56,7 +67,7 @@ export default function Sidebar() {
         </div>
         <div className="user-details">
           <span className="user-name">{user?.username || user?.email?.split('@')[0] || 'User'}</span>
-          <span className="user-status">Online</span>
+          <span className="user-status" data-i18n="sidebarOnline">Online</span>
         </div>
       </div>
     </aside>

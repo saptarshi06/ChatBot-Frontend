@@ -1,85 +1,63 @@
-/**
- * Login Component – Renders the login form and handles authentication.
- * Collects email/password, calls authAPI, and stores user session on success.
- */
-
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import LanguageSelector from './LanguageSelector';
 
 export default function Login() {
-  // Form field states
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  
-  // Get login function from auth context
-  const { login } = useAuth()
-  
-  // Navigate to chat page after successful login
-  const navigate = useNavigate()
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [currentLang, setCurrentLang] = useState(localStorage.getItem('appLanguage') || 'en');
+  const { login } = useAuth();
+  const navigate = useNavigate();
 
-  /**
-   * Handle form submission
-   * @param {Event} e - Form submit event
-   */
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')  // Clear previous errors
-    
+    e.preventDefault();
+    setError('');
     try {
-      // Call login from AuthContext (which uses authAPI)
-      await login(email, password)
-      // Redirect to chat page on success
-      navigate('/chat')
+      await login(email, password);
+      navigate('/chat');
     } catch (err) {
-      // Display error message from backend or generic fallback
-      const errorMsg = err.response?.data?.message || 'Login failed. Please check your credentials.'
-      setError(errorMsg)
+      setError(err.response?.data?.message || 'Invalid email or password');
     }
-  }
+  };
+
+  const handleLanguageChange = (lang) => {
+    setCurrentLang(lang);
+  };
 
   return (
     <div className="auth-container">
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <h2>Login to ChatUI</h2>
+      <div className="auth-form">
+        <LanguageSelector onLanguageChange={handleLanguageChange} currentLang={currentLang} />
         
-        {/* Show error message if any */}
-        {error && <div className="error">{error}</div>}
-        
-        {/* Email input */}
-        <input
-          type="email"
-          placeholder="Email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          autoComplete="email"
-        />
-        
-        {/* Password input */}
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          autoComplete="current-password"
-        />
-        {/* Forgot password link appears ONLY after a wrong password attempt */}
-        {error && (
-          <div className="forgot-password-link">
-            <a href="/forgot-password">Forgot password?</a>
-          </div>
-        )}
-        {/* Submit button */}
-        <button type="submit">Login</button>
-        
-        {/* Link to signup page */}
-        <p>
-          Don't have an account? <a href="/signup">Sign up</a>
-        </p>
-      </form>
+        <form onSubmit={handleSubmit}>
+          <h2 data-i18n="loginTitle">Login</h2>
+          {/* Do NOT use data-i18n on dynamic error – it's user-specific */}
+          {error && <div className="error">{error}</div>}
+          <input
+            type="email"
+            placeholder="Email address"
+            data-i18n="loginEmailPlaceholder"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            data-i18n="loginPasswordPlaceholder"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button type="submit" data-i18n="loginButton">Login</button>
+          <p>
+            <span data-i18n="loginNoAccount">Don't have an account?</span>{' '}
+            <a href="/signup" data-i18n="loginSignupLink">Sign up</a>
+          </p>
+        </form>
+      </div>
     </div>
-  )
+  );
 }

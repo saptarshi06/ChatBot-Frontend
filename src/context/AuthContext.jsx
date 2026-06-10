@@ -59,14 +59,8 @@ export const AuthProvider = ({ children }) => {
   const signup = async (username, email, password) => {
     const response = await authAPI.signup(username, email, password)
     const { user: userData, token } = response.data
-    
-    // Update state
-    setUser(userData)
-    
-    // Persist to sessionStorage
-    sessionStorage.setItem('user', JSON.stringify(userData))
-    sessionStorage.setItem('token', token)
-    
+    // Do NOT automatically set user or persist token on signup.
+    // Keep signup as a creation endpoint; require explicit login.
     return userData
   }
 

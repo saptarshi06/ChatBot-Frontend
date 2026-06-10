@@ -21,18 +21,19 @@ export default function ForgotPassword() {
   return (
     <div className="auth-container">
       <form className="auth-form" onSubmit={handleSubmit}>
-        <h2>Reset Password</h2>
+        <h2 data-i18n="forgotPasswordTitle">Reset Password</h2>
         {message && <div className="success">{message}</div>}
         {error && <div className="error">{error}</div>}
         <input
+          data-i18n="forgotPasswordEmailPlaceholder"
           type="email"
           placeholder="Your email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <button type="submit">Send Reset Link</button>
-        <p><a href="/login">Back to Login</a></p>
+        <button data-i18n="forgotPasswordSendButton" type="submit">Send Reset Link</button>
+        <p><a data-i18n="forgotPasswordBackLink" href="/login">Back to Login</a></p>
       </form>
     </div>
   );

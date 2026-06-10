@@ -9,8 +9,10 @@ import Sidebar from '../components/Sidebar'
 import ChatWindow from '../components/ChatWindow'
 import '../styles/chat.css'
 import '../styles/sidebar.css'
+import { usePageTranslation } from '../hooks/usePageTranslation'
 
 export default function ChatPage() {
+  usePageTranslation()
   return (
     <div className="chat-page">
       {/* Top navigation bar with user info and logout button */}

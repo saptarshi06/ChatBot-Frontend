@@ -23,7 +23,7 @@ export default function Navbar() {
     <nav className="navbar">
       {/* Logo / App name */}
       <div className="logo">
-        CopilotBroker ChatUI
+        <span data-i18n="appName">CopilotBroker ChatUI</span>
       </div>
       
       {/* Right side – user info and logout button */}
@@ -31,7 +31,7 @@ export default function Navbar() {
         <span className="user-email">
           {user?.username || user?.email || 'User'}
         </span>
-        <button onClick={handleLogout} className="logout-btn">
+        <button data-i18n="chatLogout" onClick={handleLogout} className="logout-btn">
           Logout
         </button>
       </div>

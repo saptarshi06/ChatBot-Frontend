@@ -6,6 +6,8 @@
 
 import { createContext, useContext, useState, useEffect } from 'react'
 import { chatAPI } from '../services/api'
+import { translateBatch } from '../services/translate';
+import { useAuth } from './AuthContext'
 
 // Create the chat context
 const ChatContext = createContext()
@@ -15,31 +17,76 @@ const ChatContext = createContext()
  * message state, send function, and loading indicator.
  */
 export const ChatProvider = ({ children }) => {
-  // Array of message objects: { role: 'user'|'assistant', content: string, timestamp: number }
+  // Array of message objects for the active conversation
   const [messages, setMessages] = useState([])
-  
+  // Conversations list for the user: [{id, messages: [], lastUpdated}]
+  const [conversations, setConversations] = useState([])
   // True while waiting for API response (disables input, shows typing indicator)
   const [isLoading, setIsLoading] = useState(false)
-  
-  // Optional: store current conversation ID (if backend supports multiple conversations)
+  // Current conversation id
   const [currentConversationId, setCurrentConversationId] = useState(null)
+  const { user } = useAuth()
 
-  // On mount, load previous chat history from sessionStorage
+  // On mount or when user changes, load chat history from backend (per-user) or sessionStorage for anonymous
   useEffect(() => {
-    const savedMessages = sessionStorage.getItem('chatHistory')
-    if (savedMessages) {
-      setMessages(JSON.parse(savedMessages))
-    }
-    
-    const savedConvId = sessionStorage.getItem('currentConversationId')
-    if (savedConvId) {
-      setCurrentConversationId(savedConvId)
-    }
-  }, [])
+    const load = async () => {
+      try {
+        if (user?.email) {
+          const res = await chatAPI.getHistory(user.email)
+          const convsRaw = res.data.conversations || []
+          // sanitize messages (remove legacy 'Echo:' prefixes) and ensure title
+          const convs = convsRaw.map(c => {
+            const msgs = (c.messages || []).map(m => ({ ...m, content: (m.content || '').replace(/^Echo:\s*/i, '') }))
+            const title = c.title || (msgs[0] && msgs[0].content ? (msgs[0].content.slice(0,60) + (msgs[0].content.length>60? '...':'')) : 'New conversation')
+            return { ...c, messages: msgs, title }
+          }).sort((a,b) => (b.lastUpdated||0) - (a.lastUpdated||0))
+          setConversations(convs)
+          if (convs.length > 0) {
+            const last = convs[0]
+            setCurrentConversationId(last.id)
+            setMessages(last.messages || [])
+            // also store original copy
+            sessionStorage.setItem('chatHistoryOriginal', JSON.stringify(last.messages || []))
+            sessionStorage.setItem('chatHistory', JSON.stringify(last.messages || []))
+          } else {
+            // no conversations: start fresh
+            setMessages([])
+            setCurrentConversationId(null)
+          }
+          return
+        }
 
-  // Whenever messages change, persist to sessionStorage
+        // Fallback: load from sessionStorage for anonymous/non-logged users
+        const savedMessages = sessionStorage.getItem('chatHistory')
+        if (savedMessages) {
+          setMessages(JSON.parse(savedMessages))
+        }
+
+        const savedConvId = sessionStorage.getItem('currentConversationId')
+        if (savedConvId) {
+          setCurrentConversationId(savedConvId)
+        }
+      } catch (err) {
+        console.error('Failed to load chat history:', err)
+      }
+    }
+    load()
+  }, [user])
+
+  // Whenever messages change, persist to sessionStorage (active conversation)
   useEffect(() => {
     sessionStorage.setItem('chatHistory', JSON.stringify(messages))
+    // also persist to backend for logged-in users
+    const persist = async () => {
+      try {
+        if (user?.email && currentConversationId) {
+          await chatAPI.saveHistory(user.email, currentConversationId, messages)
+        }
+      } catch (err) {
+        // ignore persistence errors for now
+      }
+    }
+    persist()
   }, [messages])
 
   // Persist conversation ID when it changes
@@ -48,7 +95,57 @@ export const ChatProvider = ({ children }) => {
       sessionStorage.setItem('currentConversationId', currentConversationId)
     }
   }, [currentConversationId])
+  // On mount: if there's saved history, ensure we have an original-English copy and
+  // translate/display messages according to current language.
+  useEffect(() => {
+    const saved = sessionStorage.getItem('chatHistory');
+    const originalKey = 'chatHistoryOriginal';
+    if (saved) {
+      let savedMessages = JSON.parse(saved);
 
+      // Ensure original copy exists (assume saved is the original English if missing)
+      if (!sessionStorage.getItem(originalKey)) {
+        sessionStorage.setItem(originalKey, JSON.stringify(savedMessages));
+      }
+
+      const originalMessages = JSON.parse(sessionStorage.getItem(originalKey));
+      const language = localStorage.getItem('appLanguage') || 'en';
+
+      if (language !== 'en') {
+        // Translate original messages into selected language
+        const translateMessages = async () => {
+          const contents = originalMessages.map(m => m.content);
+          const translated = await translateBatch(contents, language);
+          const translatedMessages = originalMessages.map((msg, idx) => ({ ...msg, content: translated[idx] }));
+          setMessages(translatedMessages);
+          sessionStorage.setItem('chatHistory', JSON.stringify(translatedMessages));
+        };
+        translateMessages();
+      } else {
+        setMessages(originalMessages);
+        sessionStorage.setItem('chatHistory', JSON.stringify(originalMessages));
+      }
+    }
+
+    // Listen for language change events dispatched by LanguageSelector
+    const onLangChange = async (e) => {
+      const newLang = e?.detail || (localStorage.getItem('appLanguage') || 'en');
+      const originalMessages = JSON.parse(sessionStorage.getItem(originalKey) || '[]');
+      if (newLang === 'en') {
+        setMessages(originalMessages);
+        sessionStorage.setItem('chatHistory', JSON.stringify(originalMessages));
+        return;
+      }
+      const contents = originalMessages.map(m => m.content);
+      const translated = await translateBatch(contents, newLang);
+      const translatedMessages = originalMessages.map((msg, idx) => ({ ...msg, content: translated[idx] }));
+      setMessages(translatedMessages);
+      sessionStorage.setItem('chatHistory', JSON.stringify(translatedMessages));
+    };
+
+    window.addEventListener('appLanguageChanged', onLangChange);
+    return () => window.removeEventListener('appLanguageChanged', onLangChange);
+  }, []);
   /**
    * Sends a user message to the chat API and appends the assistant's reply.
    * @param {string} text - The user's message content
@@ -65,22 +162,79 @@ export const ChatProvider = ({ children }) => {
     }
     
     // Optimistically add user message to UI
-    setMessages(prev => [...prev, userMessage])
+    setMessages(prev => {
+      const next = [...prev, userMessage]
+      try {
+        const originalKey = 'chatHistoryOriginal'
+        const lang = localStorage.getItem('appLanguage') || 'en'
+        if (lang === 'en') {
+          const orig = JSON.parse(sessionStorage.getItem(originalKey) || '[]')
+          orig.push(userMessage)
+          sessionStorage.setItem(originalKey, JSON.stringify(orig))
+        }
+      } catch (err) {
+        // ignore
+      }
+      return next
+    })
     setIsLoading(true)
 
     try {
       // Call the backend chat endpoint
-      const response = await chatAPI.sendMessage(text)
+      const response = await chatAPI.sendMessage(text, currentConversationId, user?.email)
+      const convIdFromServer = response.data.conversationId
+      if (convIdFromServer && !currentConversationId) {
+        setCurrentConversationId(convIdFromServer)
+      }
       
+      // Normalize reply: strip simple echo prefixes
+      let reply = response.data.reply || ''
+      reply = reply.replace(/^Echo:\s*/i, '')
+
       // Create assistant message from response
       const assistantMessage = {
         role: 'assistant',
-        content: response.data.reply,
+        content: reply,
         timestamp: Date.now()
       }
       
-      // Add assistant message to conversation
-      setMessages(prev => [...prev, assistantMessage])
+      // Prevent duplicate assistant messages (some backends may send the same reply twice)
+      setMessages(prev => {
+        const last = prev[prev.length - 1]
+        if (last && last.role === 'assistant' && last.content === assistantMessage.content) {
+          return prev
+        }
+        const next = [...prev, assistantMessage]
+        try {
+          const originalKey = 'chatHistoryOriginal'
+          const lang = localStorage.getItem('appLanguage') || 'en'
+          if (lang === 'en') {
+            const orig = JSON.parse(sessionStorage.getItem(originalKey) || '[]')
+            orig.push(assistantMessage)
+            sessionStorage.setItem(originalKey, JSON.stringify(orig))
+          }
+        } catch (err) {
+          // ignore
+        }
+
+        // Update conversations list with latest messages and lastUpdated
+        if (user?.email) {
+          setConversations(prevConvs => {
+            const convs = prevConvs.slice()
+            const idx = convs.findIndex(c => c.id === (convIdFromServer || currentConversationId))
+            if (idx >= 0) {
+              convs[idx] = { ...convs[idx], messages: next, lastUpdated: Date.now() }
+            } else if (convIdFromServer) {
+              convs.push({ id: convIdFromServer, messages: next, lastUpdated: Date.now(), title: next[0]?.content?.slice(0,60) || 'New conversation' })
+            }
+            // sort by lastUpdated desc
+            convs.sort((a,b) => (b.lastUpdated || 0) - (a.lastUpdated || 0))
+            return convs
+          })
+        }
+
+        return next
+      })
     } catch (error) {
       console.error('Chat API error:', error)
       
@@ -114,7 +268,25 @@ export const ChatProvider = ({ children }) => {
    */
   const newConversation = () => {
     clearChat()
-    // Future: generate new conversation ID from backend
+    // Create a new conversation entry locally and persist for logged-in users
+    const id = Date.now().toString()
+    const conv = { id, messages: [], lastUpdated: Date.now() }
+    setConversations(prev => [...prev, conv])
+    setCurrentConversationId(id)
+    // Persist immediately
+    if (user?.email) {
+      chatAPI.saveHistory(user.email, id, [])
+    }
+  }
+
+  const selectConversation = (convId) => {
+    const conv = conversations.find(c => c.id === convId)
+    if (conv) {
+      setCurrentConversationId(convId)
+      setMessages(conv.messages || [])
+      sessionStorage.setItem('chatHistoryOriginal', JSON.stringify(conv.messages || []))
+      sessionStorage.setItem('chatHistory', JSON.stringify(conv.messages || []))
+    }
   }
 
   // Provide state and functions to children
@@ -123,9 +295,11 @@ export const ChatProvider = ({ children }) => {
       messages,
       isLoading,
       currentConversationId,
+      conversations,
       sendMessage,
       clearChat,
       newConversation
+      , selectConversation
     }}>
       {children}
     </ChatContext.Provider>

@@ -4,9 +4,10 @@
  * Auto-scrolls to bottom when new messages arrive.
  */
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { useChat } from '../context/ChatContext'
 import Message from './Message'
+import { UI_STRINGS } from '../utils/uiStrings'
 
 export default function ChatWindow() {
   // Get chat state and functions from context
@@ -17,6 +18,8 @@ export default function ChatWindow() {
   
   // Ref for auto-scrolling to latest message
   const messagesEndRef = useRef(null)
+  const inputRef = useRef(null)
+  const language = localStorage.getItem('appLanguage') || 'en'
 
   /**
    * Auto-scroll to bottom whenever messages change
@@ -24,6 +27,24 @@ export default function ChatWindow() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
+
+  // Keep placeholder translated when loading state or language changes
+  useLayoutEffect(() => {
+    const lang = localStorage.getItem('appLanguage') || 'en'
+    const key = isLoading ? 'chatWaitingPlaceholder' : 'chatInputPlaceholder'
+    const original = UI_STRINGS[key] || ''
+    if (!inputRef?.current) return
+    if (lang === 'en') {
+      inputRef.current.placeholder = original
+      return
+    }
+    // translate single placeholder
+    (async () => {
+      const { translateText } = await import('../services/translate')
+      const translated = await translateText(original, lang)
+      inputRef.current.placeholder = translated || original
+    })()
+  }, [isLoading])
 
   /**
    * Handle form submission – send message and clear input
@@ -44,8 +65,8 @@ export default function ChatWindow() {
         {/* Welcome message when no messages exist */}
         {messages.length === 0 && (
           <div className="welcome-message">
-            <h3>Welcome to ChatUI</h3>
-            <p>Ask me anything! I'm here to help.</p>
+            <h3 data-i18n="chatWelcomeTitle">Welcome to ChatUI</h3>
+            <p data-i18n="chatWelcomeText">Ask me anything! I'm here to help.</p>
           </div>
         )}
         
@@ -62,7 +83,12 @@ export default function ChatWindow() {
         {/* Typing indicator while waiting for AI response */}
         {isLoading && (
           <div className="typing-indicator">
-            <span>🤖</span> AI is thinking...
+            <div className="dots">
+              <span className="dot" />
+              <span className="dot" />
+              <span className="dot" />
+            </div>
+            <span data-i18n="chatTypingIndicator">AI is thinking...</span>
           </div>
         )}
         
@@ -73,15 +99,17 @@ export default function ChatWindow() {
       {/* Message Input Form */}
       <form className="message-input-form" onSubmit={handleSubmit}>
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={isLoading ? "Waiting for response..." : "Type your message..."}
+          data-i18n="chatInputPlaceholder"
+          placeholder={"Type your message..."}
           disabled={isLoading}
           autoComplete="off"
         />
         <button type="submit" disabled={isLoading || !input.trim()}>
-          Send
+          <span data-i18n="chatSendButton">Send</span>
         </button>
       </form>
     </div>

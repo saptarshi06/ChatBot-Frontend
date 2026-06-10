@@ -29,3 +29,6 @@ If you are developing a production application, we recommend using TypeScript wi
             - paste "sessionStorage.setItem('user', JSON.stringify({ id: 1, email: 'dev@example.com', username: 'User123' }));
             sessionStorage.setItem('token', 'fake-jwt-token');
             window.location.href = '/chat';"
+
+## Language Switching
+To add English, German, Japanese support with full UI translation, you'll implement i18n (internationalization) using react-i18next. This library integrates seamlessly with React and allows dynamic language switching.
