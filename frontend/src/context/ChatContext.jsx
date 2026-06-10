@@ -4,7 +4,7 @@
  * Persists messages in sessionStorage for the current session.
  */
 
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { chatAPI } from '../services/api'
 import { translateBatch } from '../services/translate';
 import { useAuth } from './AuthContext'
@@ -26,6 +26,9 @@ export const ChatProvider = ({ children }) => {
   // Current conversation id
   const [currentConversationId, setCurrentConversationId] = useState(null)
   const { user } = useAuth()
+  // Track the current request id and cancellation flag so a user can cancel long-running requests
+  const currentRequestIdRef = useRef(null)
+  const cancelRequestedRef = useRef(false)
 
   // On mount or when user changes, load chat history from backend (per-user) or sessionStorage for anonymous
   useEffect(() => {
@@ -161,6 +164,11 @@ export const ChatProvider = ({ children }) => {
       timestamp: Date.now()
     }
     
+    // Reset cancel flag for this request
+    cancelRequestedRef.current = false
+    const reqId = Date.now()
+    currentRequestIdRef.current = reqId
+
     // Optimistically add user message to UI
     setMessages(prev => {
       const next = [...prev, userMessage]
@@ -198,6 +206,11 @@ export const ChatProvider = ({ children }) => {
         timestamp: Date.now()
       }
       
+      // If the user cancelled the request while it was processing, ignore the response
+      if (cancelRequestedRef.current && currentRequestIdRef.current === reqId) {
+        return
+      }
+
       // Prevent duplicate assistant messages (some backends may send the same reply twice)
       setMessages(prev => {
         const last = prev[prev.length - 1]
@@ -246,8 +259,23 @@ export const ChatProvider = ({ children }) => {
       }
       setMessages(prev => [...prev, errorMessage])
     } finally {
-      setIsLoading(false)
+      // Only clear loading if not cancelled externally
+      if (!cancelRequestedRef.current) {
+        setIsLoading(false)
+      }
     }
+  }
+
+  /**
+   * Allow UI to cancel the currently pending request. This does not abort the network
+   * call (axios doesn't use AbortController here) but prevents the result from being
+   * applied to the UI and marks loading as false.
+   */
+  const cancelCurrentRequest = () => {
+    cancelRequestedRef.current = true
+    currentRequestIdRef.current = null
+    setIsLoading(false)
+    setMessages(prev => [...prev, { role: 'assistant', content: 'Reply stopped.', timestamp: Date.now() }])
   }
 
   /**
@@ -297,6 +325,7 @@ export const ChatProvider = ({ children }) => {
       currentConversationId,
       conversations,
       sendMessage,
+      cancelCurrentRequest,
       clearChat,
       newConversation
       , selectConversation

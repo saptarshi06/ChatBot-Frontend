@@ -12,8 +12,8 @@ export default function Message({ role, content, timestamp }) {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   }
 
-  // Avatar content (no emoji) — use initials or leave blank
-  const avatar = role === 'user' ? '' : ''
+  // Avatar icon based on role
+  const avatar = role === 'user' ? '👤' : '🤖'
   
   // Role-based CSS class: 'user' or 'assistant'
   const messageClass = `message ${role}`
@@ -21,7 +21,7 @@ export default function Message({ role, content, timestamp }) {
   return (
     <div className={messageClass}>
       {/* Avatar icon */}
-      <div className="avatar">
+      <div className="avatar" title={role === 'user' ? 'You' : 'Assistant'}>
         {avatar}
       </div>
       

@@ -12,7 +12,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json'
   },
-  timeout: 30000,            // 30 second timeout for long AI responses
+  // timeout: 30000,            // 30 second timeout for most requests
 })
 
 /**
@@ -133,10 +133,11 @@ export const authAPI = {
 export const chatAPI = {
   /**
    * Send a message to the AI assistant
+   * Timeout set to 350 seconds (5:50 min) to allow for 5-minute LLM processing + modal flow
    * @param {string} message - User's message content
    * @returns {Promise} - Axios promise with { reply: string }
    */
-  sendMessage: (message, conversationId, email) => api.post('/chat', { message, conversationId, email }),
+  sendMessage: (message, conversationId, email) => api.post('/chat', { message, conversationId, email }, { timeout: 350000 }),
   
   /**
    * Optional: Get chat history for the current user (if backend supports)

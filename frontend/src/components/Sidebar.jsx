@@ -4,15 +4,17 @@
  * Currently supports single conversation with clear functionality.
  */
 
+import { useState } from 'react'
 import { useChat } from '../context/ChatContext'
 import { useAuth } from '../context/AuthContext'
 
 export default function Sidebar() {
+  const [collapsed, setCollapsed] = useState(false)
   // Get chat functions and state
   const { clearChat, newConversation, messages, currentConversationId, conversations, selectConversation } = useChat()
   
-  // Get current user for profile display
-  const { user } = useAuth()
+  // Get current user for profile display and logout
+  const { user, logout } = useAuth()
 
   /**
    * Handle new chat button click
@@ -22,8 +24,24 @@ export default function Sidebar() {
     newConversation()
   }
 
+  const toggleCollapsed = () => setCollapsed(v => !v)
+
+  if (collapsed) {
+    return (
+      <aside className="sidebar collapsed">
+        <button className="collapse-btn expand" onClick={toggleCollapsed} aria-label="Expand sidebar">›</button>
+      </aside>
+    )
+  }
+
   return (
     <aside className="sidebar">
+      {/* Top bar with title and collapse button */}
+      <div className="sidebar-header">
+        <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Chat History</span>
+        <button className="collapse-btn" onClick={toggleCollapsed} aria-label="Collapse sidebar">‹</button>
+      </div>
+
       {/* New Chat Button */}
       <button data-i18n="sidebarNewChat" className="new-chat-btn" onClick={handleNewChat}>
         + New Chat
@@ -68,6 +86,9 @@ export default function Sidebar() {
         <div className="user-details">
           <span className="user-name">{user?.username || user?.email?.split('@')[0] || 'User'}</span>
           <span className="user-status" data-i18n="sidebarOnline">Online</span>
+        </div>
+        <div>
+          <button className="logout-btn" onClick={() => logout && logout()}>Logout</button>
         </div>
       </div>
     </aside>

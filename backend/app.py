@@ -92,26 +92,29 @@ def chat():
     MODEL = os.environ.get('LLM_MODEL')
     PROVIDER = os.environ.get('LLM_PROVIDER', 'ollama')
     reply = ''
-    if not MODEL:
-        reply = 'No model found'
-    else:
-        if PROVIDER == 'ollama':
-            try:
-                # Invoke local Ollama CLI: `ollama generate <model> <prompt>`
-                # If Ollama CLI is not available, fall back to no model found.
-                cmd = ['ollama', 'generate', MODEL, message]
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-                if proc.returncode == 0 and proc.stdout:
-                    reply = proc.stdout.strip()
-                else:
-                    reply = 'No model found'
-            except FileNotFoundError:
-                reply = 'No model found'
-            except Exception:
-                reply = 'No model found'
-        else:
-            # Provider not recognized — do not echo user message
-            reply = 'No model found'
+    import time
+    time.sleep(300)
+    # if not MODEL:
+    #     reply = 'No model found'
+    # else:
+    #     if PROVIDER == 'ollama':
+    #         try:
+    #             ...
+    #             # Invoke local Ollama CLI: `ollama generate <model> <prompt>`
+    #             # If Ollama CLI is not available, fall back to no model found.
+    #             # cmd = ['ollama', 'generate', MODEL, message]
+    #             # proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    #             # if proc.returncode == 0 and proc.stdout:
+    #             #     reply = proc.stdout.strip()
+    #             # else:
+    #             #     reply = 'No model found'
+    #         except FileNotFoundError:
+    #             reply = 'No model found'
+    #         except Exception:
+    #             reply = 'No model found'
+    #     else:
+    #         # Provider not recognized — do not echo user message
+    #         reply = 'No model found'
 
     # Persist to chat history if email provided
     if email:
