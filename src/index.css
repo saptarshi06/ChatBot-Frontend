@@ -1,0 +1,75 @@
+/**
+ * Global Styles – Reset and base styles for the entire application.
+ * Provides consistent box-sizing, typography, and removes default margins.
+ */
+
+/* Reset margins, padding, and set box-sizing to border-box for all elements */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Set base font and background for the whole page */
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: #f7f7f8;
+  color: #1f2937;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Remove default list styling */
+ul, ol {
+  list-style: none;
+}
+
+/* Remove default link underline and inherit color */
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Make images responsive by default */
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Button and input inherit font family */
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+/* Focus outline for accessibility */
+:focus-visible {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+}
+
+/* Simple loading indicator (used in routes.jsx) */
+.loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-size: 1.2rem;
+  color: #667eea;
+}
+
+/* Better overall background */
+body {
+  background: #f9f9f9;
+}
+
+/* Smooth transitions */
+button, input {
+  transition: all 0.2s ease;
+}
